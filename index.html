@@ -443,9 +443,9 @@
   }
 
   /* ---------- pull: cloud list -> this device ---------- */
-  let syncing = false;
+  let syncing = false, syncAgain = false;
   async function syncNow() {
-    if (syncing) return; syncing = true;
+    if (syncing) { syncAgain = true; return; } syncing = true;
     try {
       await rpc('touch_device', { p_code: state.syncCode, p_id: state.deviceId, p_type: DEVICE_TYPE, p_name: TYPE_NAME[DEVICE_TYPE] + ' · ' + platformName() });
       const [rows, devs] = await Promise.all([rpc('list_songs', { p_code: state.syncCode }), rpc('list_devices', { p_code: state.syncCode })]);
@@ -462,12 +462,13 @@
         const s = { id: r.id, name: r.name, from: r.from_device, synced: true, path: r.path, url: publicUrl(r.path), created: Date.parse(r.created_at) };
         songs.push(s); putSong(s); added.push(s); changed = true;
       });
-      songs.sort((a, b) => (a.created || 0) - (b.created || 0));
+      songs.sort((a, b) => (a.created || 0) - (b.created || 0) || a.name.localeCompare(b.name, 'ko'));
       if (added.length) toast(added.length + '곡이 다른 기기에서 들어왔어요');
       if (changed) renderSongs();
       songs.filter(s => s.synced && !s.blob).forEach(cacheSong);
     } catch (e) { online = false; }
     syncing = false; renderSync(); renderDevices();
+    if (syncAgain) { syncAgain = false; syncNow(); }
   }
   // download the file once so the alarm still works without internet
   const caching = new Set();
