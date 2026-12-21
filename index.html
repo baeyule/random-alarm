@@ -368,6 +368,7 @@
   const newCode = () => Array.from({ length: 6 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
   if (!state.syncCode || state.devices) { state.syncCode = state.syncCode || newCode(); delete state.devices; }
   if (!state.deviceId) state.deviceId = uid();
+  try { localStorage.setItem('ra-settings', JSON.stringify(state)); } catch (e) {}
   const urlCode = (new URLSearchParams(location.search).get('code') || '').trim().toUpperCase();
   const rpc = async (fn, args) => {
     const r = await fetch(CLOUD + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(args) });
@@ -619,6 +620,7 @@
       list.appendChild(li);
     });
     renderStatus();
+    if (typeof renderDevices === 'function') renderDevices();
   }
   function renderStatus() {
     if (document.body.classList.contains('ringing')) return;
@@ -715,7 +717,10 @@
     const mine = songs.filter(s => s.synced);
     state.syncCode = code; save();
     try { await rpc('remove_device', { p_code: old, p_id: state.deviceId }); } catch (e) {}
+    let have = [];
+    try { have = (await rpc('list_songs', { p_code: code })).map(r => r.path); } catch (e) {}
     for (const s of mine) {
+      if (have.includes(s.path)) continue;
       try { const nid = uid(); await rpc('add_song', { p_id: nid, p_code: code, p_name: s.name, p_path: s.path, p_from: s.from || TYPE_NAME[DEVICE_TYPE], p_size: s.blob ? s.blob.size : null }); delSong(s.id); s.id = nid; putSong(s); } catch (e) {}
     }
     $('pairInput').value = '';
