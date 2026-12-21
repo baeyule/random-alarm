@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Random Alarm</title>
+<style>
+  :root {
+    --gold: #e3b695;
+    --gold-dim: #e3b69555;
+    --line: #ffffff14;
+    --card: #0b0b0b;
+    --text: #eaeaea;
+    --muted: #8a8a8a;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #000; color: var(--text); }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+    overflow-x: hidden;
+    min-height: 100vh;
+  }
+  html { overflow-x: hidden; }
+  .app { max-width: 460px; margin: 0 auto; position: relative; padding-bottom: 40px; overflow: hidden; min-height: 100vh; }
+
+  /* ---------- top bar ---------- */
+  .topbar {
+    position: relative; z-index: 20;
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 18px 22px 0;
+    font-family: var(--mono); font-size: 12px; letter-spacing: .25em; color: var(--muted);
+  }
+  .topbar b { color: var(--gold); font-weight: 500; }
+  .clock { letter-spacing: .1em; }
+
+  /* ---------- BELL (ported from bell-notify.tsx) ---------- */
+  .bell-root {
+    position: relative; width: 100%;
+    display: grid; place-items: center;
+    background: transparent;
+    font-size: min(0.95vw, 4.3px);
+    height: min(74vw, 335px);
+    margin-top: min(6vw, 26px);
+    --base-clr: #b7b5b4; --degofrot: 0.8;
+  }
+  .bell-root * { transition: filter .4s ease-in-out, box-shadow .4s ease-in-out, opacity .4s ease-in-out, color .4s ease-in-out, background .4s ease-in-out, text-shadow .4s ease-in-out; }
+  .bell-root *::before, .bell-root *::after { transition: filter .4s ease-in-out, box-shadow .4s ease-in-out, opacity .4s ease-in-out, color .4s ease-in-out, background .4s ease-in-out, text-shadow .4s ease-in-out; }
+  .bell-container, .bell-container * { position: absolute; left: 0; right: 0; top: 0; bottom: 0; margin: auto; }
+  .bell-container {
+    width: 80em; height: 80em; cursor: pointer;
+    transform-origin: 50% -50vh;
+    animation: bell var(--swing-speed, 5s) ease-in-out infinite;
+    outline: none; -webkit-tap-highlight-color: transparent;
+  }
+  @keyframes bell {
+    0% { rotate: calc(1deg * var(--degofrot)); }
+    50% { rotate: calc(-1deg * var(--degofrot)); }
+    100% { rotate: calc(1deg * var(--degofrot)); }
+  }
+  .rope { height: 50vh; width: 2em; translate: 0 -52%;
+    background: linear-gradient(90deg, #2d54744d 0%, #000b 30%, transparent 100%), repeating-linear-gradient(-70deg, #252525, #888 2%, #3a3a3a 3%); }
+  .bell-top { width: 14%; height: 14%; border-radius: 50%; translate: 0 -28em; background: var(--base-clr);
+    box-shadow: inset -1em -.5em 2em .5em #fff, inset 1em -1em 2em 3em #000, 0 -.1em .4em .3em #c6eaffa8; }
+  .bell-base { width: 50%; height: 50%; border-radius: 50%; translate: 0 -24%; background: var(--base-clr); box-shadow: 0 -.1em .4em .2em #c6eaffa8; }
+  .bell-base:before { content: ''; background-image: radial-gradient(circle at -80% -12%, transparent 50em, var(--base-clr) 50em); position: absolute; translate: -18em 20em; width: 100%; height: 80%; }
+  .bell-base:after { content: ''; background-image: radial-gradient(circle at -80% -12%, transparent 50.1em, #cacaca 50.3em, var(--base-clr) 50.5em); position: absolute; translate: 18em 20em; width: 100%; height: 80%; transform: rotateY(180deg); }
+  .bell-base:nth-of-type(3) { filter: brightness(3) blur(1em); scale: .74 .84; translate: 0em -11em; }
+  .shadow-l1 { width: 30em; height: 42em; border-radius: 50%; rotate: 12deg; translate: -3em -6em; filter: blur(2em); background: #797a80; }
+  .shadow-l2 { width: 130%; height: 90%; filter: blur(5em); translate: -6em 9em; }
+  .shadow-l2::before { display: block; content: ''; width: 68%; height: 64%; border-radius: 50%; rotate: -54deg; translate: -8em 2em; background: #000; }
+  .glow { width: 100%; height: 100%; filter: brightness(2) blur(2em); }
+  .glow::before { clip-path: polygon(9% 83%,12% 79%,15% 74%,18% 68%,20% 62%,22% 56%,23% 50%,24% 43%,25% 38%,25% 34%,26% 29%,26% 26%,27% 22%,29% 19%,30% 15%,32% 13%,34% 10%,37% 7%,41% 5%,44% 4%,47% 3%,51% 3%,55% 3%,58% 5%,62% 6%,73% 29%,72% 25%,70% 20%,67% 16%,63% 12%,60% 9%,58% 8%,55% 7%,52% 6%,48% 6%,44% 8%,41% 9%,37% 12%,36% 14%,33% 16%,31% 20%,30% 23%,29% 26%,28% 31%,27% 36%,27% 39%,26% 44%,26% 48%,26% 52%,25% 56%,23% 61%,22% 65%,21% 69%,19% 72%,17% 75%,15% 78%,13% 81%);
+    width: 100%; height: 80%; translate: 0 6em; scale: .94 .94; background: #fff3; display: block; content: ''; }
+  .glow2 { width: 100%; height: 100%; filter: brightness(1) blur(.3em); opacity: .1; }
+  .glow2::before { clip-path: polygon(9.21% 83%,12.28% 79%,15.35% 74%,18.41% 68%,20.46% 62%,22.51% 56%,23.53% 50%,24.55% 43%,25.58% 34%,26.6% 29%,27.62% 22%,29.16% 18.5%,30.95% 15.75%,32.74% 13%,34.78% 10%,37.85% 7%,41.94% 5%,45.01% 4%,48.08% 3%,52.17% 3%,56.27% 3%,64.01% 6.36%,55.75% 4.5%,47.83% 4.75%,42.84% 5.88%,39.51% 7.88%,36.45% 10.38%,33.38% 14.88%,30.69% 19%,29.67% 22.5%,28.8% 26.72%,28.21% 31.36%,26.92% 38.44%,26.57% 43.67%,25.51% 48.34%,25% 54.34%,23.4% 60.69%,21.23% 65.38%,18.41% 71.5%,16.88% 74.75%,12.28% 80.5%);
+    width: 100%; height: 84%; translate: -1em 8.4em; background: #fff3; display: block; content: ''; }
+  .left-glow { --lgc: #5d819666; width: 50%; height: 50%; border-radius: 50%; translate: 0 -24%; background: transparent; box-shadow: inset 1em 0 1em .2em var(--lgc); clip-path: polygon(0 0,100% 0,100% 50%,0 50%); }
+  .left-glow2 { --lgc2: #5d819666; width: 49%; height: 50%; background-image: radial-gradient(circle at -80% -12%, transparent 50em, var(--lgc2) 50.3em, transparent 52em); position: absolute; translate: -19em 10.35em; clip-path: polygon(0 0,100% 0,100% 78%,0 78%); }
+  .r-glow { --lgc: #fffaf680; width: 50%; height: 50%; border-radius: 50%; translate: 0 -24%; background: transparent; box-shadow: inset 1em 0 1em .2em var(--lgc); clip-path: polygon(0 0,100% 0,100% 50%,0 50%); transform: rotateY(180deg); }
+  .r-glow2 { --lgc2: #fffaf680; width: 49%; height: 50%; background-image: radial-gradient(circle at -80% -12%, transparent 50em, var(--lgc2) 50.3em, transparent 52em); position: absolute; translate: 18.2em 10.35em; clip-path: polygon(0 0,100% 0,100% 78%,0 78%); transform: rotateY(180deg) rotateZ(-2deg); }
+  .mid-ring.small { translate: .04em -8em; scale: .8 .5; }
+  .mid-ring { width: 64%; height: 10%; border-radius: 50%; translate: -.1em 10em;
+    box-shadow: inset -.3em 1.3em .4em -1em #fff5, -.2em -1.2em .4em -.4em #505050, -.1em -1.8em .4em -.4em #fff5, 0 -2.5em .4em -1em #000;
+    mix-blend-mode: hard-light; filter: brightness(.8); }
+  .mid-ring::before, .mid-ring::after { content: ''; display: block; background: #000; width: 2em; height: 2em; top: 10%; border-radius: 50%; position: absolute; }
+  .mid-ring::after { right: -2%; } .mid-ring::before { left: -2%; }
+  .bell-buff-t { background: #fff2; width: 72%; height: 12%; border-radius: 50%; translate: 0 16em; filter: blur(1em); }
+  .bell-buff { background: linear-gradient(90deg, black 40%, var(--base-clr) 90%); width: 88%; height: 20%; border-radius: 50% 50% 50% 50% / 50% 50% 30% 30%; translate: 0 20em; box-shadow: inset 1em 0 2em -1em #5d819666, inset -1em 0 2em -1em #fff; }
+  .bell-btm { width: 88%; height: 18%; border-radius: 50%; translate: 0 23em; background: linear-gradient(90deg, black 40%, var(--base-clr) 90%); }
+  .bell-btm2 { width: 74%; height: 12%; border-radius: 50%; translate: 0 24em; background: #fffff6;
+    box-shadow: 0 0 1em .6em #ffe9d4, -.8em .2em 2em 1em #cca37f, -5.4em -.6em 3em -1em #ce6e1abb, 6em -.6em 3em -1em #ce6e1abb, inset 0 30.3em .3em -30em #c7962d, inset 0 -2em 2em -2em #ffe9d4, inset 0 -1em 2em 1em #ce6e1a66; }
+  .off .bell-btm2 { filter: brightness(.02); }
+  .bell-ring-container { width: 74%; height: 24%; border-radius: 50% 50% 50% 50% / 25% 25% 0% 0%; translate: 0 29.2em; overflow: hidden; }
+  .bell-ring { width: 12em; height: 12em; background: #fff; border-radius: 50%; translate: 0 -6em;
+    box-shadow: 0 .8em 1em -.3em #f8e1d0, inset 0 -6em 4em -4em #e3b695, inset 0 1em 3em 1em #fff4, inset 0 2em 3em 1em #fff, inset 0 100em 0 100em #2c2c2c; }
+  .off .bell-ring { background: #000; box-shadow: 0 .8em 1em -.3em #0000, inset 0 -6em 4em -4em #e3b69500, inset 0 1em 3em 1em #fff0, inset 0 -2em 3em 1em #fff2, inset 0 100em 0 100em #000; }
+  .bell-rays { mix-blend-mode: soft-light; box-shadow: inset 0 -21em 4em -20em #000; width: 100%; height: 140%; translate: 0 -4em; border-radius: 50%; }
+  .bell-rays::before { content: ''; display: block; width: 100em; height: 100em; position: absolute; left: -21em; top: -77em; border-radius: 100%; filter: blur(.6em);
+    background: repeating-conic-gradient(at 50% 50%, #fff2 0%, transparent .6%, #fff2 .8%); animation: radiate 1s linear infinite; }
+  .off .bell-rays { opacity: 0; }
+  @keyframes radiate { 0% { rotate: 0deg; } 100% { rotate: 6deg; } }
+  .volumetric { width: 98%; height: 224%; translate: 0 124em; opacity: .2; pointer-events: none; }
+  .volumetric .vl { width: 100%; height: 100%; transform-origin: 50% 20em; rotate: 22deg; box-shadow: inset 40em 0 20em -20em #fff1; }
+  .volumetric .vr { width: 100%; height: 100%; transform-origin: 50% 20em; rotate: -22deg; box-shadow: inset -40em 0 20em -20em #fff1; }
+  .off .volumetric { opacity: 0; }
+
+  .grain { z-index: 50; position: fixed; inset: 0; pointer-events: none;
+    background: radial-gradient(circle at 50% 30%, #000, #0000),
+      url("data:image/svg+xml,%3Csvg viewBox='0 0 600 600' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='2' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    filter: contrast(100%) brightness(200%) grayscale(1) opacity(.168); mix-blend-mode: screen; }
+
+  /* ---------- status under bell ---------- */
+  .status { position: relative; z-index: 5; text-align: center; margin-top: -6px; }
+  .big-time { font-family: var(--mono); font-size: 64px; font-weight: 300; letter-spacing: .04em; line-height: 1; color: #fff;
+    text-shadow: 0 0 24px #e3b69566; transition: color .4s, text-shadow .4s; }
+  .sub { margin-top: 10px; font-size: 13px; color: var(--muted); }
+  .sub .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--gold); margin-right: 6px; vertical-align: middle; box-shadow: 0 0 8px var(--gold); }
+  body.armed-off .big-time { color: #555; text-shadow: none; }
+  body.armed-off .sub .dot { background: #444; box-shadow: none; }
+
+  /* CTA (ported button style) */
+  .cta {
+    position: relative; margin: 22px auto 0; display: block;
+    font-family: var(--mono); font-size: 15px; letter-spacing: .08em;
+    background: #000; color: #000; cursor: pointer; border: none;
+    padding: .8em 2.2em; border-radius: .5em;
+    box-shadow: inset 0 .04em .06em 0 #fff, inset 0 1em 1em 0 #fff5, inset 0 .2em .2em 0 #e3b695;
+    animation: lumenbtn var(--swing-speed, 5s) ease-in-out infinite;
+  }
+  .cta:hover, .cta:focus-visible { color: #fff; text-shadow: 0 -1px 3px #fff; outline: none; }
+  @keyframes lumenbtn {
+    0%,100% { box-shadow: inset 0 .04em .06em 0 #fff, inset calc(-.2em * var(--degofrot)) 1em 1em 0 #fff5, inset calc(-.2em * var(--degofrot)) .2em .4em 0 #e3b695; }
+    50% { box-shadow: inset 0 .04em .06em 0 #fff, inset calc(.2em * var(--degofrot)) 1em 1em 0 #fff5, inset calc(.2em * var(--degofrot)) .2em .4em 0 #e3b695; }
+  }
+
+  /* ---------- cards ---------- */
+  .cards { position: relative; z-index: 5; padding: 0 18px; margin-top: 34px; display: grid; gap: 14px; }
+  .card { background: linear-gradient(180deg, #111 0%, #070707 100%); border: 1px solid var(--line); border-radius: 18px; padding: 18px; }
+  .card h3 { margin: 0 0 14px; font-family: var(--mono); font-size: 11px; letter-spacing: .25em; color: var(--muted); font-weight: 500; display: flex; justify-content: space-between; align-items: center; }
+  .card h3 span.count { color: var(--gold); letter-spacing: .05em; }
+
+  .time-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  input[type=time] {
+    background: #000; color: #fff; border: 1px solid var(--line); border-radius: 12px;
+    font-family: var(--mono); font-size: 28px; padding: 8px 12px; color-scheme: dark; flex: 1;
+  }
+  .switch { position: relative; width: 52px; height: 30px; flex: none; }
+  .switch input { display: none; }
+  .switch span { position: absolute; inset: 0; border-radius: 30px; background: #222; border: 1px solid var(--line); cursor: pointer; transition: .3s; }
+  .switch span::after { content: ''; position: absolute; width: 22px; height: 22px; top: 3px; left: 3px; border-radius: 50%; background: #666; transition: .3s; }
+  .switch input:checked + span { background: #2a2017; border-color: var(--gold-dim); }
+  .switch input:checked + span::after { left: 25px; background: var(--gold); box-shadow: 0 0 10px var(--gold); }
+
+  .alarm-list { display: grid; gap: 10px; }
+  .alarm { background: #000; border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; transition: border-color .3s, opacity .3s; }
+  .alarm.on { border-color: #e3b69533; }
+  .alarm-head { display: flex; align-items: center; gap: 12px; cursor: pointer; }
+  .alarm-time { font-family: var(--mono); font-size: 30px; font-weight: 300; color: #fff; line-height: 1; }
+  .alarm:not(.on) .alarm-time, .alarm:not(.on) .alarm-meta { color: #555; }
+  .alarm-meta { flex: 1; min-width: 0; font-size: 12px; color: var(--muted); line-height: 1.4; }
+  .alarm-meta .label { display: block; color: var(--text); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .alarm:not(.on) .alarm-meta .label { color: #555; }
+  .alarm.next .alarm-time { color: var(--gold); text-shadow: 0 0 14px #e3b69566; }
+  .alarm-edit { display: none; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .alarm.open .alarm-edit { display: block; }
+  .alarm-edit .label-input { width: 100%; margin-top: 10px; background: #0b0b0b; border: 1px solid var(--line); border-radius: 10px; color: var(--text); padding: 10px 12px; font-size: 14px; }
+  .alarm-edit .edit-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; }
+  .del-btn { background: none; border: 1px solid #ff6b6b33; color: #ff8a8a; border-radius: 10px; padding: 8px 14px; font-size: 13px; cursor: pointer; }
+  .done-btn { background: var(--gold); border: none; color: #000; border-radius: 10px; padding: 8px 18px; font-size: 13px; font-weight: 700; cursor: pointer; }
+  .days { display: flex; gap: 6px; margin-top: 14px; }
+  .day { flex: 1; text-align: center; padding: 9px 0; border-radius: 10px; font-size: 13px; cursor: pointer; user-select: none;
+    background: #000; border: 1px solid var(--line); color: #666; transition: .2s; }
+  .day.on { color: #000; background: var(--gold); border-color: var(--gold); box-shadow: 0 0 12px #e3b69544; }
+
+  .song-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .song { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: #000; border: 1px solid var(--line); }
+  .song .idx { font-family: var(--mono); font-size: 11px; color: #555; width: 18px; }
+  .song { position: relative; overflow: hidden; }
+  .song .info { flex: 1; min-width: 0; }
+  .song .name { display: block; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .song .meta { white-space: nowrap; overflow: hidden; display: flex; align-items: center; gap: 5px; font-size: 11px; color: #666; margin-top: 3px; }
+  .song .meta svg { width: 12px; height: 12px; flex: none; }
+  .song .meta.ok { color: #8fbf9a; }
+  .song .meta.up { color: var(--gold); }
+  .song .bar { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--gold); box-shadow: 0 0 8px var(--gold); transition: width .2s; }
+  .song.last .name { color: var(--gold); }
+
+  /* sync chip */
+  .sync-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 20px; border: 1px solid var(--line);
+    font-family: var(--mono); font-size: 10px; letter-spacing: .08em; color: #8fbf9a; background: #0a0a0a; }
+  .sync-chip i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; box-shadow: 0 0 6px currentColor; }
+  .sync-chip.up { color: var(--gold); }
+  .sync-chip.up i { animation: pulse .8s ease-in-out infinite; }
+  .topbar .right { display: flex; align-items: center; gap: 10px; }
+
+  /* devices */
+  .device-list { display: grid; gap: 8px; }
+  .device { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: #000; border: 1px solid var(--line); }
+  .device .ico { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: #151515; color: #bbb; flex: none; }
+  .device .ico svg { width: 18px; height: 18px; }
+  .device.self .ico { background: #2a2017; color: var(--gold); }
+  .device .dinfo { flex: 1; min-width: 0; }
+  .device .dname { font-size: 14px; }
+  .device .dsub { font-size: 11px; color: #666; margin-top: 2px; }
+  .device .dot-ok { width: 7px; height: 7px; border-radius: 50%; background: #8fbf9a; box-shadow: 0 0 6px #8fbf9a; }
+  .pair { margin-top: 14px; padding: 14px; border-radius: 14px; border: 1px dashed #ffffff26; text-align: center; }
+  .pair .plabel { font-size: 12px; color: var(--muted); }
+  .pair .code { font-family: var(--mono); font-size: 30px; letter-spacing: .28em; color: var(--gold); margin: 8px 0 4px; text-shadow: 0 0 14px #e3b69555; }
+  .pair .qr { display: block; width: 132px; height: 132px; margin: 10px auto 12px; border-radius: 10px; padding: 8px; background: #000; border: 1px solid var(--gold-dim); }
+  .link-row { display: flex; align-items: center; justify-content: center; gap: 4px; margin-top: 8px; font-family: var(--mono); font-size: 12px; }
+  .link-row a { color: var(--gold); text-decoration: none; word-break: break-all; }
+  .pair .phint { font-size: 11px; color: #555; line-height: 1.5; }
+  .pair-row { display: flex; gap: 8px; margin-top: 12px; }
+  .pair-row input { flex: 1; min-width: 0; background: #000; border: 1px solid var(--line); border-radius: 10px; color: #fff; padding: 10px 12px;
+    font-family: var(--mono); font-size: 15px; letter-spacing: .2em; text-transform: uppercase; }
+  .pair-row button { background: #1a1a1a; border: 1px solid var(--line); color: var(--text); border-radius: 10px; padding: 0 16px; font-size: 13px; cursor: pointer; }
+  .pair-row button:hover { border-color: var(--gold); color: var(--gold); }
+  .icon-btn { background: none; border: none; color: #666; cursor: pointer; font-size: 16px; padding: 4px 6px; border-radius: 8px; }
+  .icon-btn:hover { color: #fff; background: #ffffff10; }
+  .empty { text-align: center; color: #555; font-size: 13px; padding: 18px 0 6px; line-height: 1.6; }
+
+  .row-btns { display: flex; gap: 8px; margin-top: 12px; }
+  .ghost { flex: 1; background: #000; color: var(--text); border: 1px dashed #ffffff30; border-radius: 12px; padding: 12px; font-size: 14px; cursor: pointer; }
+  .ghost:hover { border-color: var(--gold); color: var(--gold); }
+  .ghost.solid { border-style: solid; }
+
+  /* ---------- ringing mode ---------- */
+  .ring-panel { display: none; position: relative; z-index: 5; text-align: center; padding: 0 22px; margin-top: 30px; }
+  .ring-label { font-family: var(--mono); font-size: 11px; letter-spacing: .3em; color: var(--gold); }
+  .ring-song { margin-top: 10px; font-size: 22px; font-weight: 600; color: #fff; text-shadow: 0 0 18px #e3b69588; word-break: keep-all; }
+  .ring-btns { display: flex; gap: 10px; margin-top: 28px; }
+  .ring-btns button { flex: 1; padding: 16px; border-radius: 14px; font-size: 16px; cursor: pointer; border: 1px solid var(--line); }
+  .btn-snooze { background: #000; color: var(--text); }
+  .btn-stop { background: var(--gold); color: #000; border-color: var(--gold) !important; font-weight: 700; box-shadow: 0 0 24px #e3b69566; }
+  body.ringing .cards, body.ringing .cta { display: none; }
+  body.ringing .ring-panel { display: block; }
+  body.ringing .big-time { animation: pulse 1s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .55; } }
+
+  .toast { position: fixed; left: 50%; bottom: 28px; translate: -50% 20px; opacity: 0; z-index: 60;
+    background: #111; border: 1px solid var(--gold-dim); color: var(--text); padding: 10px 16px; border-radius: 12px; font-size: 13px; transition: .3s; pointer-events: none; }
+  .toast.show { opacity: 1; translate: -50% 0; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar"><div><b>RANDOM</b> ALARM</div><div class="right"><span class="sync-chip" id="syncChip"><i></i>SYNCED</span><div class="clock" id="clock">--:--</div></div></div>
+
+  <!-- Bell -->
+  <div class="bell-root" id="bellRoot">
+    <div class="bell-container" id="bell" role="button" tabindex="0" aria-pressed="true" title="눌러서 알람 켜기/끄기">
+      <div class="rope"></div>
+      <div class="bell-top"></div>
+      <div class="bell-base"></div>
+      <div class="bell-base"></div>
+      <div class="shadow-l1"></div>
+      <div class="shadow-l2"></div>
+      <div class="left-glow"></div>
+      <div class="left-glow2"></div>
+      <div class="r-glow"></div>
+      <div class="r-glow2"></div>
+      <div class="mid-ring"></div>
+      <div class="mid-ring small"></div>
+      <div class="glow"></div>
+      <div class="glow2"></div>
+      <div class="bell-buff-t"></div>
+      <div class="bell-buff"></div>
+      <div class="bell-btm"></div>
+      <div class="bell-btm2"></div>
+      <div class="bell-ring-container"><div class="bell-ring"></div><div class="bell-rays"></div></div>
+      <div class="volumetric"><div class="vl"></div><div class="vr"></div></div>
+    </div>
+  </div>
+
+  <!-- Status -->
+  <div class="status">
+    <div class="big-time" id="bigTime">07:30</div>
+    <div class="sub" id="subText"><span class="dot"></span>알람 켜짐</div>
+    <button class="cta" id="testBtn">TEST RING</button>
+  </div>
+
+  <!-- Ringing panel -->
+  <div class="ring-panel">
+    <div class="ring-label" id="ringLabel">TODAY'S RANDOM SONG</div>
+    <div class="ring-song" id="ringSong">-</div>
+    <div class="ring-btns">
+      <button class="btn-snooze" id="snoozeBtn">5분 뒤</button>
+      <button class="btn-stop" id="stopBtn">끄기</button>
+    </div>
+  </div>
+
+  <!-- Settings -->
+  <div class="cards">
+    <div class="card">
+      <h3>ALARMS <span class="count" id="alarmCount">0개</span></h3>
+      <div class="alarm-list" id="alarmList"></div>
+      <div class="row-btns">
+        <button class="ghost" id="addAlarmBtn">+ 알람 추가</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>MY SONGS <span class="count" id="songCount">0곡</span></h3>
+      <ul class="song-list" id="songList"></ul>
+      <div class="row-btns">
+        <button class="ghost" id="addBtn">+ 노래 추가</button>
+        <button class="ghost solid" id="shuffleBtn">🎲 랜덤 미리듣기</button>
+      </div>
+      <input type="file" id="fileInput" accept="audio/*" multiple hidden />
+    </div>
+
+    <div class="card">
+      <h3>MY DEVICES <span class="count" id="deviceCount">0대</span></h3>
+      <div class="device-list" id="deviceList"></div>
+      <div class="pair">
+        <div class="plabel">내 연결 코드</div>
+        <div class="code" id="pairCode">------</div>
+        <img class="qr" id="pairQr" alt="연결 QR 코드" />
+        <div class="phint">핸드폰·패드 카메라로 QR을 찍거나,<br>아래 주소를 열고 코드를 넣으면 같은 노래 목록을 써요.</div>
+        <div class="link-row"><a id="pairLink" target="_blank" rel="noopener"></a><button id="copyLink" class="icon-btn" title="링크 복사">⧉</button></div>
+        <div class="pair-row">
+          <input id="pairInput" maxlength="6" placeholder="다른 기기 코드 입력" autocomplete="off" />
+          <button id="pairBtn">연결</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="grain"></div>
+<div class="toast" id="toast"></div>
+<audio id="player" loop></audio>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const DAYS = ['일','월','화','수','목','금','토'];
+  const ORDER = [1,2,3,4,5,6,0];
+  const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()));
+
+  let saved = null; try { saved = JSON.parse(localStorage.getItem('ra-settings') || 'null'); } catch (e) {}
+  // migrate old single-alarm format
+  if (saved && !saved.alarms) saved = { master: saved.armed !== false, lastSongId: saved.lastSongId,
+    alarms: [{ id: uid(), time: saved.time || '07:30', days: saved.days || [1,2,3,4,5], on: true, label: '' }] };
+  const state = saved || {
+    master: true, lastSongId: null,
+    alarms: [
+      { id: uid(), time: '07:00', days: [1,2,3,4,5], on: true, label: '학교 가는 날' },
+      { id: uid(), time: '07:10', days: [1,2,3,4,5], on: true, label: '진짜 일어나기' },
+      { id: uid(), time: '09:30', days: [0,6], on: false, label: '주말' }
+    ]
+  };
+  /* ---------- devices & sync (demo: real version needs a cloud server) ---------- */
+  const ua = navigator.userAgent;
+  const DEVICE_TYPE = /iPad|Tablet/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? 'pad'
+    : /Android|iPhone|Mobile/i.test(ua) ? 'phone' : 'pc';
+  const TYPE_NAME = { pc: '컴퓨터', phone: '핸드폰', pad: '패드' };
+  const ICONS = {
+    pc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/></svg>',
+    phone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg>',
+    pad: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2.5"/><path d="M11 18h2"/></svg>',
+    cloud: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H7a5 5 0 1 1 1.6-9.7A6 6 0 0 1 20 11a4 4 0 0 1-2.5 8z"/><path d="m9 14 2 2 4-4"/></svg>',
+    up: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V8"/><path d="m8 12 4-4 4 4"/><path d="M17.5 19H7a5 5 0 1 1 1.6-9.7A6 6 0 0 1 20 11a4 4 0 0 1-2.5 8z"/></svg>'
+  };
+  /* ---------- cloud (Supabase) ---------- */
+  const CLOUD = 'https://zxcwpedwzsxvuthybxaj.supabase.co';
+  const KEY = 'sb_publishable_uu1kgUpGRQZjVl9dvljRWw_JnyJ076i';
+  const newCode = () => Array.from({ length: 6 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
+  if (!state.syncCode || state.devices) { state.syncCode = state.syncCode || newCode(); delete state.devices; }
+  if (!state.deviceId) state.deviceId = uid();
+  const urlCode = (new URLSearchParams(location.search).get('code') || '').trim().toUpperCase();
+  const rpc = async (fn, args) => {
+    const r = await fetch(CLOUD + '/rest/v1/rpc/' + fn, { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(args) });
+    if (!r.ok) throw new Error(fn + ' ' + r.status);
+    const t = await r.text(); return t ? JSON.parse(t) : null;
+  };
+  const publicUrl = path => CLOUD + '/storage/v1/object/public/songs/' + path;
+  const uploading = {}; // songId -> percent
+  let cloudDevices = [], online = true, lastSync = 0;
+
+  let songs = [];
+  let openId = null, previewing = false, snooze = null; // snooze: {at, alarmId}
+  const fired = {};
+
+  /* ---------- bell mood ---------- */
+  function setBellMood(mode) {
+    const r = document.documentElement.style;
+    r.setProperty('--degofrot', mode === 'ringing' ? 7 : 0.8);
+    r.setProperty('--swing-speed', mode === 'ringing' ? '0.7s' : '5s');
+  }
+  setBellMood('idle');
+
+  /* ---------- IndexedDB cache (so alarms work offline) ---------- */
+  let db, dbReq = {};
+  try { dbReq = indexedDB.open('random-alarm', 1); } catch (e) {}
+  dbReq.onupgradeneeded = () => dbReq.result.createObjectStore('songs', { keyPath: 'id' });
+  dbReq.onsuccess = () => {
+    db = dbReq.result;
+    const req = db.transaction('songs').objectStore('songs').getAll();
+    req.onsuccess = () => {
+      songs = req.result.map(s => ({ ...s, url: s.blob ? URL.createObjectURL(s.blob) : (s.path ? publicUrl(s.path) : '') }));
+      renderSongs();
+      songs.filter(s => !s.synced && s.blob).forEach(uploadSong); // retry unfinished uploads
+      syncNow();
+    };
+  };
+  dbReq.onerror = () => syncNow();
+  if (typeof IDBRequest === 'undefined' || !(dbReq instanceof IDBRequest)) setTimeout(syncNow, 0);
+  const putSong = s => db && db.transaction('songs', 'readwrite').objectStore('songs').put({ id: s.id, name: s.name, blob: s.blob || null, from: s.from, synced: !!s.synced, path: s.path || null, created: s.created || Date.now() });
+  const delSong = id => db && db.transaction('songs', 'readwrite').objectStore('songs').delete(id);
+
+  /* ---------- upload: file -> cloud storage, then register in the song list ---------- */
+  function uploadSong(s) {
+    if (s.id in uploading) return;
+    const ext = (s.fileName || s.name).match(/\.[a-z0-9]{2,5}$/i);
+    s.path = s.path || (state.syncCode + '/' + s.id + (ext ? ext[0].toLowerCase() : '.mp3'));
+    uploading[s.id] = 0; renderSync();
+    const setRow = () => {
+      const row = document.querySelector('[data-song="' + s.id + '"]');
+      if (row) { row.querySelector('.bar').style.width = uploading[s.id] + '%'; row.querySelector('.meta span').textContent = '클라우드에 올리는 중 ' + Math.round(uploading[s.id]) + '%'; }
+    };
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', CLOUD + '/storage/v1/object/songs/' + s.path);
+    xhr.setRequestHeader('apikey', KEY);
+    xhr.setRequestHeader('x-upsert', 'false');
+    xhr.setRequestHeader('Content-Type', s.blob.type || 'audio/mpeg');
+    xhr.upload.onprogress = e => { if (e.lengthComputable) { uploading[s.id] = Math.min(99, e.loaded / e.total * 100); setRow(); } };
+    const fail = msg => { delete uploading[s.id]; renderSync(); renderSongs(); toast(msg); };
+    xhr.onerror = () => fail('인터넷 연결을 확인해 주세요. 나중에 다시 올릴게요');
+    xhr.onload = async () => {
+      const dup = xhr.status === 400 && /exists|Duplicate/i.test(xhr.responseText);
+      if (xhr.status >= 300 && !dup) return fail(xhr.status === 413 ? '파일이 너무 커요 (50MB까지)' : '올리기 실패 (' + xhr.status + ')');
+      try {
+        await rpc('add_song', { p_id: s.id, p_code: state.syncCode, p_name: s.name, p_path: s.path, p_from: TYPE_NAME[DEVICE_TYPE], p_size: s.blob.size });
+      } catch (e) { return fail('목록 등록 실패. 다시 시도할게요'); }
+      delete uploading[s.id]; s.synced = true; putSong(s);
+      renderSync(); renderSongs();
+      toast(s.name + ' · 다른 기기에도 들어갔어요');
+      syncNow();
+    };
+    xhr.send(s.blob);
+  }
+
+  /* ---------- pull: cloud list -> this device ---------- */
+  let syncing = false;
+  async function syncNow() {
+    if (syncing) return; syncing = true;
+    try {
+      await rpc('touch_device', { p_code: state.syncCode, p_id: state.deviceId, p_type: DEVICE_TYPE, p_name: TYPE_NAME[DEVICE_TYPE] + ' · ' + platformName() });
+      const [rows, devs] = await Promise.all([rpc('list_songs', { p_code: state.syncCode }), rpc('list_devices', { p_code: state.syncCode })]);
+      online = true; lastSync = Date.now(); cloudDevices = devs || [];
+      const ids = new Set(rows.map(r => r.id));
+      let changed = false;
+      // songs deleted on another device
+      songs.filter(s => s.synced && !ids.has(s.id)).forEach(s => { delSong(s.id); if (s.blob) URL.revokeObjectURL(s.url); changed = true; });
+      songs = songs.filter(s => !s.synced || ids.has(s.id));
+      // songs added on another device
+      const added = [];
+      rows.forEach(r => {
+        if (songs.some(s => s.id === r.id)) return;
+        const s = { id: r.id, name: r.name, from: r.from_device, synced: true, path: r.path, url: publicUrl(r.path), created: Date.parse(r.created_at) };
+        songs.push(s); putSong(s); added.push(s); changed = true;
+      });
+      songs.sort((a, b) => (a.created || 0) - (b.created || 0));
+      if (added.length) toast(added.length + '곡이 다른 기기에서 들어왔어요');
+      if (changed) renderSongs();
+      songs.filter(s => s.synced && !s.blob).forEach(cacheSong);
+    } catch (e) { online = false; }
+    syncing = false; renderSync(); renderDevices();
+  }
+  // download the file once so the alarm still works without internet
+  const caching = new Set();
+  async function cacheSong(s) {
+    if (caching.has(s.id)) return; caching.add(s.id);
+    try {
+      const r = await fetch(publicUrl(s.path)); if (!r.ok) throw 0;
+      s.blob = await r.blob(); s.url = URL.createObjectURL(s.blob); putSong(s);
+    } catch (e) {}
+    caching.delete(s.id);
+  }
+  function platformName() {
+    const u = navigator.userAgent;
+    return /iPad/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1) ? 'iPad' : /iPhone/.test(u) ? 'iPhone' : /Android/.test(u) ? 'Android'
+      : /Windows/.test(u) ? 'Windows' : /Mac/.test(u) ? 'Mac' : 'Web';
+  }
+  function renderSync() {
+    const n = Object.keys(uploading).length, chip = $('syncChip');
+    chip.classList.toggle('up', n > 0);
+    chip.style.color = online ? '' : '#ff8a8a';
+    chip.innerHTML = '<i></i>' + (!online ? 'OFFLINE' : n ? 'UPLOADING ' + n : 'SYNCED');
+  }
+  function agoText(t) {
+    const m = Math.round((Date.now() - t) / 60000);
+    return m < 2 ? '방금 접속' : m < 60 ? m + '분 전 접속' : m < 1440 ? Math.floor(m / 60) + '시간 전 접속' : Math.floor(m / 1440) + '일 전 접속';
+  }
+  function renderDevices() {
+    const list = $('deviceList'); list.innerHTML = '';
+    const devs = cloudDevices.length ? cloudDevices : [{ id: state.deviceId, type: DEVICE_TYPE, name: TYPE_NAME[DEVICE_TYPE] + ' · ' + platformName(), last_seen: new Date().toISOString() }];
+    $('deviceCount').textContent = devs.length + '대 연결';
+    $('pairCode').textContent = state.syncCode;
+    const link = location.protocol.startsWith('http') ? location.origin + location.pathname + '?code=' + state.syncCode : '';
+    $('pairLink').textContent = link ? location.host + location.pathname.replace(/\/$/, '') : '';
+    $('pairLink').href = link || '#';
+    $('pairQr').style.display = link ? '' : 'none';
+    if (link && $('pairQr').dataset.for !== link) { $('pairQr').src = 'https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=0&color=e3b695&bgcolor=000000&data=' + encodeURIComponent(link); $('pairQr').dataset.for = link; }
+    devs.forEach(d => {
+      const self = d.id === state.deviceId;
+      const el = document.createElement('div');
+      el.className = 'device' + (self ? ' self' : '');
+      el.innerHTML = '<div class="ico">' + (ICONS[d.type] || ICONS.pc) + '</div><div class="dinfo"><div class="dname"></div><div class="dsub"></div></div>' +
+        (self ? '<span class="dot-ok"></span>' : '<button class="icon-btn" title="목록에서 지우기">✕</button>');
+      el.querySelector('.dname').textContent = (self ? '이 기기 · ' : '') + d.name;
+      el.querySelector('.dsub').textContent = self ? (online ? '지금 사용 중 · 노래 ' + songs.filter(s => s.synced).length + '곡' : '오프라인') : agoText(Date.parse(d.last_seen));
+      const x = el.querySelector('.icon-btn');
+      if (x) x.onclick = async () => { try { await rpc('remove_device', { p_code: state.syncCode, p_id: d.id }); } catch (e) {} cloudDevices = cloudDevices.filter(v => v.id !== d.id); renderDevices(); toast('목록에서 지웠어요'); };
+      list.appendChild(el);
+    });
+  }
+
+  const save = () => { try { localStorage.setItem('ra-settings', JSON.stringify(state)); } catch (e) {} };
+  const toast = msg => { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 1800); };
+  const sortAlarms = () => state.alarms.sort((a, b) => a.time.localeCompare(b.time));
+
+  /* ---------- schedule helpers ---------- */
+  const dayText = days => days.length === 7 ? '매일' : days.length === 0 ? '한 번만'
+    : (days.length === 5 && [1,2,3,4,5].every(d => days.includes(d))) ? '주중'
+    : (days.length === 2 && days.includes(0) && days.includes(6)) ? '주말'
+    : ORDER.filter(d => days.includes(d)).map(d => DAYS[d]).join(' ');
+  function nextFire(a, from = new Date()) {
+    const [h, m] = a.time.split(':').map(Number);
+    for (let i = 0; i < 8; i++) {
+      const d = new Date(from); d.setDate(d.getDate() + i); d.setHours(h, m, 0, 0);
+      if (d <= from) continue;
+      if (a.days.length === 0 || a.days.includes(d.getDay())) return d;
+    }
+    return null;
+  }
+  function nextAlarm() {
+    if (!state.master) return null;
+    let best = null;
+    state.alarms.filter(a => a.on).forEach(a => { const t = nextFire(a); if (t && (!best || t < best.t)) best = { a, t }; });
+    return best;
+  }
+  function untilText(t) {
+    const mins = Math.round((t - new Date()) / 60000);
+    const h = Math.floor(mins / 60), m = mins % 60;
+    return h ? h + '시간 ' + m + '분 후' : m + '분 후';
+  }
+
+  /* ---------- render ---------- */
+  function renderAlarms() {
+    sortAlarms();
+    const list = $('alarmList'); list.innerHTML = '';
+    $('alarmCount').textContent = state.alarms.filter(a => a.on).length + ' / ' + state.alarms.length + '개 켜짐';
+    if (!state.alarms.length) list.innerHTML = '<div class="empty">알람이 없어요. 아래에서 추가해 주세요.</div>';
+    const nx = nextAlarm();
+    state.alarms.forEach(a => {
+      const el = document.createElement('div');
+      el.className = 'alarm' + (a.on ? ' on' : '') + (openId === a.id ? ' open' : '') + (nx && nx.a.id === a.id ? ' next' : '');
+      el.innerHTML =
+        '<div class="alarm-head">' +
+          '<div class="alarm-time"></div>' +
+          '<div class="alarm-meta"><span class="label"></span><span class="when"></span></div>' +
+          '<label class="switch"><input type="checkbox" /><span></span></label>' +
+        '</div>' +
+        '<div class="alarm-edit">' +
+          '<input type="time" class="t" />' +
+          '<div class="days"></div>' +
+          '<input class="label-input" maxlength="20" placeholder="알람 이름 (예: 학교 가는 날)" />' +
+          '<div class="edit-foot"><button class="del-btn">삭제</button><button class="done-btn">완료</button></div>' +
+        '</div>';
+      el.querySelector('.alarm-time').textContent = a.time;
+      el.querySelector('.label').textContent = a.label || '알람';
+      el.querySelector('.when').textContent = dayText(a.days) + (nx && nx.a.id === a.id ? ' · 다음 알람' : '');
+      const sw = el.querySelector('.switch input'); sw.checked = a.on;
+      el.querySelector('.switch').onclick = e => e.stopPropagation();
+      sw.onchange = () => { a.on = sw.checked; save(); renderAll(); toast(a.on ? a.time + ' 알람 켜짐' : a.time + ' 알람 꺼짐'); };
+      el.querySelector('.alarm-head').onclick = () => { openId = openId === a.id ? null : a.id; renderAlarms(); };
+
+      const t = el.querySelector('.t'); t.value = a.time;
+      t.onchange = () => { a.time = t.value || a.time; a.on = true; save(); renderAll(); };
+      const daysEl = el.querySelector('.days');
+      ORDER.forEach(d => {
+        const de = document.createElement('div');
+        de.className = 'day' + (a.days.includes(d) ? ' on' : ''); de.textContent = DAYS[d];
+        de.onclick = () => { a.days = a.days.includes(d) ? a.days.filter(x => x !== d) : [...a.days, d]; save(); renderAll(); };
+        daysEl.appendChild(de);
+      });
+      const li = el.querySelector('.label-input'); li.value = a.label || '';
+      li.oninput = () => { a.label = li.value; save(); el.querySelector('.label').textContent = a.label || '알람'; };
+      el.querySelector('.del-btn').onclick = () => { state.alarms = state.alarms.filter(x => x.id !== a.id); openId = null; save(); renderAll(); toast('알람을 삭제했어요'); };
+      el.querySelector('.done-btn').onclick = () => { openId = null; renderAlarms(); };
+      list.appendChild(el);
+    });
+  }
+  function renderSongs() {
+    const list = $('songList'); list.innerHTML = '';
+    $('songCount').textContent = songs.length + '곡';
+    if (!songs.length) list.innerHTML = '<div class="empty">아직 노래가 없어요.<br>노래를 넣으면 알람 때 그중 하나가 랜덤으로 울려요.</div>';
+    songs.forEach((s, i) => {
+      const li = document.createElement('li');
+      li.className = 'song' + (s.id === state.lastSongId ? ' last' : '');
+      li.dataset.song = s.id;
+      const others = Math.max(0, cloudDevices.length - 1);
+      const up = s.id in uploading;
+      li.innerHTML = '<span class="idx">' + String(i + 1).padStart(2, '0') + '</span>' +
+        '<span class="info"><span class="name"></span><span class="meta ' + (up ? 'up' : s.synced ? 'ok' : '') + '">' + (up ? ICONS.up : s.synced ? ICONS.cloud : '') + '<span></span></span></span>' +
+        '<button class="icon-btn" title="재생">▶</button><button class="icon-btn" title="삭제">✕</button>' +
+        '<span class="bar" style="width:' + (up ? uploading[s.id] : 0) + '%"></span>';
+      li.querySelector('.name').textContent = s.name;
+      li.querySelector('.meta span').textContent = up ? '클라우드에 올리는 중 ' + Math.round(uploading[s.id]) + '%'
+        : (s.from || TYPE_NAME[DEVICE_TYPE]) + '에서 추가 · ' + (s.synced ? (others ? (others + 1) + '대에서 재생' : '클라우드에 저장됨') : '올리기 대기 중');
+      const [play, del] = li.querySelectorAll('button');
+      play.onclick = () => preview(s);
+      del.onclick = async () => {
+        if (s.synced) { try { await rpc('delete_song', { p_code: state.syncCode, p_id: s.id }); } catch (e) { return toast('인터넷이 연결돼야 지울 수 있어요'); } }
+        if (s.blob) URL.revokeObjectURL(s.url); delSong(s.id); songs = songs.filter(x => x.id !== s.id); renderSongs(); toast('모든 기기에서 지웠어요');
+      };
+      list.appendChild(li);
+    });
+    renderStatus();
+  }
+  function renderStatus() {
+    if (document.body.classList.contains('ringing')) return;
+    const nx = nextAlarm();
+    const active = state.master && state.alarms.some(a => a.on);
+    document.body.classList.toggle('armed-off', !active);
+    $('bell').classList.toggle('off', !active);
+    $('bell').setAttribute('aria-pressed', active);
+    $('bigTime').textContent = nx ? nx.a.time : '--:--';
+    const sub = !state.master ? '전체 알람 꺼짐 · 벨을 눌러 켜기'
+      : !nx ? '켜진 알람 없음'
+      : '다음 알람 · ' + untilText(nx.t) + ' · ' + songs.length + '곡 중 랜덤';
+    $('subText').innerHTML = '<span class="dot"></span>';
+    $('subText').append(sub);
+  }
+  const renderAll = () => { renderAlarms(); renderStatus(); };
+
+  /* ---------- random pick ---------- */
+  function pickRandom() {
+    if (!songs.length) return null;
+    const pool = songs.length > 1 ? songs.filter(s => s.id !== state.lastSongId) : songs;
+    const s = pool[Math.floor(Math.random() * pool.length)];
+    state.lastSongId = s.id; save();
+    return s;
+  }
+
+  /* ---------- ring ---------- */
+  const player = $('player');
+  let ringingAlarm = null;
+  function ring(alarm) {
+    ringingAlarm = alarm || null;
+    const s = pickRandom();
+    document.body.classList.add('ringing');
+    setBellMood('ringing');
+    $('bell').classList.remove('off');
+    $('bigTime').textContent = alarm ? alarm.time : new Date().toTimeString().slice(0, 5);
+    $('subText').innerHTML = '<span class="dot"></span>';
+    $('subText').append(alarm && alarm.label ? alarm.label : '알람');
+    $('ringSong').textContent = s ? s.name : '노래가 없어요 (기본음)';
+    if (s) { player.src = s.url; player.currentTime = 0; player.play().catch(() => toast('화면을 한 번 눌러주면 소리가 나요')); }
+    else beep();
+    renderSongs();
+    if ('vibrate' in navigator) navigator.vibrate([400, 200, 400, 200, 400]);
+  }
+  function stopRing() {
+    document.body.classList.remove('ringing');
+    player.pause(); stopBeep();
+    setBellMood('idle'); renderAll();
+  }
+  let beepCtx, beepTimer;
+  function beep() {
+    try { beepCtx = beepCtx || new AudioContext(); } catch (e) { return; }
+    const tick = () => { const o = beepCtx.createOscillator(), g = beepCtx.createGain(); o.frequency.value = 880; o.connect(g); g.connect(beepCtx.destination);
+      g.gain.setValueAtTime(.2, beepCtx.currentTime); g.gain.exponentialRampToValueAtTime(.001, beepCtx.currentTime + .4); o.start(); o.stop(beepCtx.currentTime + .4); };
+    tick(); beepTimer = setInterval(tick, 700);
+  }
+  const stopBeep = () => clearInterval(beepTimer);
+
+  function preview(s) {
+    if (previewing && player.dataset.id === s.id) { player.pause(); previewing = false; return; }
+    player.src = s.url; player.dataset.id = s.id; player.play().catch(() => {}); previewing = true;
+    toast('미리듣기: ' + s.name);
+    setTimeout(() => { if (previewing && player.dataset.id === s.id) { player.pause(); previewing = false; } }, 10000);
+  }
+
+  /* ---------- events ---------- */
+  const toggleMaster = () => {
+    if (document.body.classList.contains('ringing')) return stopRing();
+    state.master = !state.master; save(); renderAll();
+    toast(state.master ? '알람 전체 켜짐' : '알람 전체 꺼짐');
+  };
+  $('bell').onclick = toggleMaster;
+  $('bell').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleMaster(); } };
+  $('addAlarmBtn').onclick = () => {
+    const now = new Date(); now.setMinutes(now.getMinutes() + 1);
+    const a = { id: uid(), time: now.toTimeString().slice(0, 5), days: [], on: true, label: '' };
+    state.alarms.push(a); openId = a.id; state.master = true; save(); renderAll();
+    toast('새 알람을 추가했어요. 시간을 정해 주세요');
+  };
+  $('addBtn').onclick = () => $('fileInput').click();
+  $('fileInput').onchange = e => {
+    [...e.target.files].forEach(f => {
+      const s = { id: uid(), name: f.name.replace(/\.[^.]+$/, ''), blob: f, fileName: f.name, url: URL.createObjectURL(f), from: TYPE_NAME[DEVICE_TYPE], synced: false, created: Date.now() };
+      songs.push(s); putSong(s); uploadSong(s);
+    });
+    e.target.value = ''; renderSongs(); toast('노래를 올리는 중이에요');
+  };
+  async function joinCode(code) {
+    code = (code || '').trim().toUpperCase();
+    if (!/^[A-Z0-9]{6}$/.test(code)) return toast('6자리 코드를 넣어 주세요');
+    if (code === state.syncCode) return toast('이미 이 코드로 연결돼 있어요');
+    const old = state.syncCode;
+    // songs this device already has move into the new group too
+    const mine = songs.filter(s => s.synced);
+    state.syncCode = code; save();
+    try { await rpc('remove_device', { p_code: old, p_id: state.deviceId }); } catch (e) {}
+    for (const s of mine) {
+      try { const nid = uid(); await rpc('add_song', { p_id: nid, p_code: code, p_name: s.name, p_path: s.path, p_from: s.from || TYPE_NAME[DEVICE_TYPE], p_size: s.blob ? s.blob.size : null }); delSong(s.id); s.id = nid; putSong(s); } catch (e) {}
+    }
+    $('pairInput').value = '';
+    await syncNow(); renderSongs();
+    toast('연결됐어요. 같은 노래 목록을 써요');
+  }
+  $('pairBtn').onclick = () => joinCode($('pairInput').value);
+  $('pairInput').onkeydown = e => { if (e.key === 'Enter') joinCode($('pairInput').value); };
+  $('copyLink').onclick = async () => { try { await navigator.clipboard.writeText($('pairLink').href); toast('링크를 복사했어요'); } catch (e) { toast('복사가 안 돼요. 링크를 길게 눌러 주세요'); } };
+  $('shuffleBtn').onclick = () => { const s = pickRandom(); if (!s) return toast('먼저 노래를 추가해 주세요'); renderSongs(); preview(s); };
+  $('testBtn').onclick = () => { const nx = nextAlarm(); ring(nx ? nx.a : null); };
+  $('stopBtn').onclick = stopRing;
+  $('snoozeBtn').onclick = () => { const a = ringingAlarm; stopRing(); snooze = { at: Date.now() + 5 * 60 * 1000, alarm: a }; toast('5분 뒤에 다른 노래로 다시 울려요'); };
+
+  /* ---------- clock / scheduler ---------- */
+  function tick() {
+    const now = new Date();
+    const hm = now.toTimeString().slice(0, 5);
+    $('clock').textContent = hm;
+    if (document.body.classList.contains('ringing')) return;
+    if (snooze && Date.now() >= snooze.at) { const a = snooze.alarm; snooze = null; ring(a); return; }
+    if (now.getSeconds() === 0) renderStatus();
+    if (!state.master) return;
+    const today = now.getDay();
+    const hit = state.alarms.find(a => a.on && a.time === hm && (a.days.length === 0 || a.days.includes(today)) && fired[a.id] !== now.toDateString() + hm);
+    if (hit) {
+      fired[hit.id] = now.toDateString() + hm;
+      if (hit.days.length === 0) { hit.on = false; save(); } // one-time alarm turns itself off
+      ring(hit);
+    }
+  }
+  setInterval(tick, 1000); tick();
+
+  renderAll(); renderSongs(); renderDevices(); renderSync();
+  setInterval(syncNow, 15000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) syncNow(); });
+  addEventListener('online', syncNow);
+  if (urlCode && urlCode !== state.syncCode) { history.replaceState(null, '', location.pathname); setTimeout(() => joinCode(urlCode), 300); }
+})();
+</script>
+</body>
+</html>
