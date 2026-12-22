@@ -3,7 +3,16 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>Random Alarm</title>
+<title>랜덤 알람</title>
+<meta name="theme-color" content="#000000" />
+<meta name="description" content="내가 넣은 노래 중 하나가 랜덤으로 울리는 알람" />
+<link rel="manifest" href="manifest.json" />
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+<link rel="apple-touch-icon" href="apple-touch-icon.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="랜덤 알람" />
 <style>
   :root {
     --gold: #e3b695;
@@ -194,6 +203,15 @@
   .sync-chip.up i { animation: pulse .8s ease-in-out infinite; }
   .topbar .right { display: flex; align-items: center; gap: 10px; }
 
+  /* install card */
+  .install { display: none; align-items: center; gap: 12px; }
+  .install.show { display: flex; }
+  .install img { width: 44px; height: 44px; border-radius: 12px; flex: none; }
+  .install .itext { flex: 1; min-width: 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
+  .install .itext b { display: block; color: var(--text); font-size: 14px; font-weight: 600; }
+  .install button { background: var(--gold); color: #000; border: none; border-radius: 10px; padding: 10px 14px; font-weight: 700; font-size: 13px; cursor: pointer; flex: none; }
+  .wake-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--muted); }
+  .wake-row b { display: block; color: var(--text); font-size: 14px; font-weight: 600; margin-bottom: 2px; }
   /* devices */
   .device-list { display: grid; gap: 8px; }
   .device { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: #000; border: 1px solid var(--line); }
@@ -292,6 +310,11 @@
 
   <!-- Settings -->
   <div class="cards">
+    <div class="card install" id="installCard">
+      <img src="icon-192.png" alt="" />
+      <div class="itext" id="installText"><b>앱으로 설치하기</b>홈 화면에 아이콘이 생기고 앱처럼 열려요.</div>
+      <button id="installBtn">설치</button>
+    </div>
     <div class="card">
       <h3>ALARMS <span class="count" id="alarmCount">0개</span></h3>
       <div class="alarm-list" id="alarmList"></div>
@@ -308,6 +331,13 @@
         <button class="ghost solid" id="shuffleBtn">🎲 랜덤 미리듣기</button>
       </div>
       <input type="file" id="fileInput" accept="audio/*" multiple hidden />
+    </div>
+
+    <div class="card">
+      <div class="wake-row">
+        <div><b>화면 켜두기</b>폰은 화면이 꺼지면 알람이 안 울릴 수 있어요. 잘 때 켜두고 충전기에 꽂아 두세요.</div>
+        <label class="switch"><input type="checkbox" id="wakeSwitch" /><span></span></label>
+      </div>
     </div>
 
     <div class="card">
@@ -754,6 +784,38 @@
     }
   }
   setInterval(tick, 1000); tick();
+
+  /* ---------- app install (PWA) ---------- */
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  let installEvt = null;
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; if (!standalone) $('installCard').classList.add('show'); });
+  addEventListener('appinstalled', () => { $('installCard').classList.remove('show'); toast('설치됐어요. 홈 화면에서 열어 주세요'); });
+  if (!standalone && isIOS) {
+    $('installCard').classList.add('show');
+    $('installText').innerHTML = '<b>앱으로 설치하기</b>Safari 아래쪽 공유 버튼 → "홈 화면에 추가"를 눌러 주세요.';
+    $('installBtn').textContent = '방법';
+  }
+  $('installBtn').onclick = async () => {
+    if (installEvt) { installEvt.prompt(); const r = await installEvt.userChoice; if (r.outcome === 'accepted') $('installCard').classList.remove('show'); installEvt = null; }
+    else if (isIOS) toast('공유 버튼 → 홈 화면에 추가');
+    else toast('브라우저 메뉴 → "앱 설치" 또는 "홈 화면에 추가"');
+  };
+
+  /* ---------- keep screen on ---------- */
+  let wakeLock = null;
+  async function setWake(on) {
+    try {
+      if (on && 'wakeLock' in navigator) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); }
+      else if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+      else if (on) { toast('이 기기는 화면 켜두기를 지원하지 않아요'); $('wakeSwitch').checked = false; state.keepAwake = false; save(); }
+    } catch (e) { toast('화면 켜두기를 켜지 못했어요'); }
+  }
+  $('wakeSwitch').checked = !!state.keepAwake;
+  $('wakeSwitch').onchange = e => { state.keepAwake = e.target.checked; save(); setWake(state.keepAwake); if (state.keepAwake) toast('앱이 열려 있는 동안 화면이 안 꺼져요'); };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && state.keepAwake && !wakeLock) setWake(true); });
+  if (state.keepAwake) setWake(true);
 
   renderAll(); renderSongs(); renderDevices(); renderSync();
   setInterval(syncNow, 15000);
