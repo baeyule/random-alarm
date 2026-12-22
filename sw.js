@@ -1,5 +1,5 @@
 // Random Alarm service worker: lets the app open without internet.
-const CACHE = 'random-alarm-v4';
+const CACHE = 'random-alarm-v5';
 const SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png', './icon-monochrome-512.png'];
 
 self.addEventListener('install', e => {

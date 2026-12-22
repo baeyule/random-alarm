@@ -44,7 +44,22 @@
   button:disabled { opacity: .5; cursor: default; }
   :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
   [hidden] { display: none !important; }
-  .app { max-width: 480px; margin: 0 auto; min-height: 100vh; padding-bottom: calc(28px + env(safe-area-inset-bottom)); }
+  .app { max-width: 480px; margin: 0 auto; min-height: 100vh; padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
+  .page-head { display: flex; align-items: center; justify-content: space-between; padding: calc(18px + env(safe-area-inset-top)) 18px 0; }
+  .page-head h1 { margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -.02em; }
+  .tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; display: flex; justify-content: center;
+    background: color-mix(in srgb, var(--bg) 86%, transparent); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+    border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+  .tabbar .tabs { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; max-width: 480px; }
+  .tabbar button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 62px;
+    background: none; border: 0; color: var(--faint); font-size: 12.5px; font-weight: 700; }
+  .tabbar button svg { width: 24px; height: 24px; }
+  .tabbar button[aria-selected=true] { color: var(--gold-ink); }
+  body.ringing .tabbar { display: none; }
+  .nudge { display: flex; align-items: center; gap: 12px; border-color: var(--gold-dim); }
+  .nudge .ntext { flex: 1; min-width: 0; font-size: 13.5px; color: var(--muted); line-height: 1.45; }
+  .nudge .ntext b { display: block; color: var(--text); font-size: 15px; }
+  .card-head + .set-row { border-top: 0; padding-top: 2px; }
 
   /* ---------- hero (always dark so the bell looks right) ---------- */
   .hero { --text: #f2f2f2; --muted: #b4b4b4; --faint: #8d8d8d; --gold-ink: #e3b695;
@@ -70,9 +85,9 @@
     position: relative; width: 100%;
     display: grid; place-items: center;
     background: transparent;
-    font-size: min(0.95vw, 4.3px);
-    height: min(74vw, 335px);
-    margin-top: min(6vw, 26px);
+    font-size: min(0.8vw, 3.6px);
+    height: min(62vw, 282px);
+    margin-top: min(4vw, 16px);
     --base-clr: #b7b5b4; --degofrot: 0.8;
   }
   .bell-root * { transition: filter .4s ease-in-out, box-shadow .4s ease-in-out, opacity .4s ease-in-out, color .4s ease-in-out, background .4s ease-in-out, text-shadow .4s ease-in-out; }
@@ -336,6 +351,7 @@
 </head>
 <body>
 <div class="app">
+  <div class="panel" id="tab-alarm" role="tabpanel" aria-labelledby="tb-alarm">
   <section class="hero" id="hero">
     <header class="topbar">
       <div class="brand"><img src="icon-192.png" alt="" width="28" height="28" />랜덤 알람</div>
@@ -392,17 +408,49 @@
   </section>
 
   <main class="cards">
-    <section class="card install" id="installCard">
+<section class="card" id="alarmsCard" aria-labelledby="hAlarms">
+      <div class="card-head"><h2 id="hAlarms">알람</h2><span class="count" id="alarmCount"></span></div>
+      <div class="alarm-list" id="alarmList"></div>
+      <button type="button" class="btn btn-ghost" id="addAlarmBtn">+ 알람 추가</button>
+    </section>
+  </main>
+  </div>
+
+  <div class="panel" id="tab-songs" role="tabpanel" aria-labelledby="tb-songs" hidden>
+  <header class="page-head"><h1>내 노래</h1></header>
+  <main class="cards">
+    <section class="card nudge" id="loginNudge" hidden>
+      <div class="ntext"><b>로그인하면 어디서든 같은 노래</b>컴퓨터에서 넣은 노래가 패드·폰에도 나와요.</div>
+      <button type="button" class="btn btn-primary btn-sm" id="nudgeBtn">로그인</button>
+    </section>
+<section class="card" aria-labelledby="hSongs">
+      <div class="card-head"><h2 id="hSongs">노래 목록</h2><span class="count" id="songCount"></span></div>
+      <p class="hint">알람이 울릴 때 이 중 한 곡이 랜덤으로 나와요.</p>
+      <ul class="song-list" id="songList"></ul>
+      <div class="row-btns">
+        <label class="btn" id="addBtn" for="fileInput" role="button" tabindex="0">+ 노래 추가</label>
+        <button type="button" class="btn" id="shuffleBtn"></button>
+      </div>
+      <input type="file" id="fileInput" class="file-input" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.flac,.opus,.webm" multiple tabindex="-1" aria-hidden="true" />
+      <p class="drop-hint" id="dropHint">음악 파일을 이 칸으로 끌어다 놓아도 돼요</p>
+    </section>
+  </main>
+  </div>
+
+  <div class="panel" id="tab-settings" role="tabpanel" aria-labelledby="tb-settings" hidden>
+  <header class="page-head"><h1>설정</h1></header>
+  <main class="cards">
+<section class="card install" id="installCard">
       <img src="icon-192.png" alt="" />
       <div class="itext" id="installText"><b>앱으로 설치하기</b>홈 화면에 아이콘이 생기고 앱처럼 열려요.</div>
       <button type="button" class="btn btn-primary" id="installBtn">설치</button>
     </section>
 
-    <section class="card" id="accountCard" aria-labelledby="hAccount">
+<section class="card" id="accountCard" aria-labelledby="hAccount">
       <div class="card-head"><h2 id="hAccount">로그인</h2></div>
       <div id="loginBox">
         <p class="lost" id="lostMsg" hidden>로그인이 풀렸어요. 다시 로그인하면 노래가 그대로 있어요.</p>
-        <p class="hint">로그인하면 컴퓨터, 패드, 폰 어디서 열어도 내 노래가 그대로 나와요. 사람마다 자기 계정을 만들면 노래가 따로 저장돼요.</p>
+        <p class="hint">같은 아이디로 로그인하면 어느 기기에서든 내 노래가 나와요.</p>
         <form class="login-form" id="loginForm" autocomplete="on">
           <input class="text-input" id="loginId" name="username" autocomplete="username" placeholder="아이디 (영어 소문자·숫자)" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="60" />
           <input class="text-input" id="loginPw" name="password" type="password" autocomplete="current-password" placeholder="비밀번호 (6자 이상)" maxlength="72" />
@@ -414,26 +462,8 @@
       </div>
     </section>
 
-    <section class="card" id="alarmsCard" aria-labelledby="hAlarms">
-      <div class="card-head"><h2 id="hAlarms">알람</h2><span class="count" id="alarmCount"></span></div>
-      <div class="alarm-list" id="alarmList"></div>
-      <button type="button" class="btn btn-ghost" id="addAlarmBtn">+ 알람 추가</button>
-    </section>
-
-    <section class="card" aria-labelledby="hSongs">
-      <div class="card-head"><h2 id="hSongs">내 노래</h2><span class="count" id="songCount"></span></div>
-      <p class="hint">알람이 울릴 때 이 중 한 곡이 랜덤으로 나와요.</p>
-      <ul class="song-list" id="songList"></ul>
-      <div class="row-btns">
-        <label class="btn" id="addBtn" for="fileInput" role="button" tabindex="0">+ 노래 추가</label>
-        <button type="button" class="btn" id="shuffleBtn"></button>
-      </div>
-      <input type="file" id="fileInput" class="file-input" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.flac,.opus,.webm" multiple tabindex="-1" aria-hidden="true" />
-      <p class="drop-hint" id="dropHint">음악 파일을 이 칸으로 끌어다 놓아도 돼요</p>
-    </section>
-
-    <section class="card" aria-labelledby="hSettings">
-      <div class="card-head"><h2 id="hSettings">설정</h2></div>
+    <section class="card" aria-labelledby="hSound">
+      <div class="card-head"><h2 id="hSound">알람 소리</h2></div>
       <div class="set-row">
         <div><span class="t">다시 울림 간격</span><span class="d">"다시"를 누르면 이만큼 뒤에 울려요</span></div>
         <div class="seg" id="segSnooze" role="group" aria-label="다시 울림 간격">
@@ -444,6 +474,11 @@
         <div><span class="t">점점 크게</span><span class="d">작은 소리로 시작해서 30초 동안 커져요</span></div>
         <label class="switch"><input type="checkbox" id="fadeSwitch" aria-label="점점 크게" /><span></span></label>
       </div>
+      <button type="button" class="btn btn-block" id="testBtn" style="margin-top:6px">울림 화면 미리보기</button>
+    </section>
+
+    <section class="card" aria-labelledby="hSleep">
+      <div class="card-head"><h2 id="hSleep">잘 때</h2></div>
       <div class="set-row">
         <div><span class="t">화면 꺼져도 알림</span><span class="d" id="pushDesc">앱을 닫거나 화면이 꺼져 있어도 알람 시간에 알림이 와요</span></div>
         <label class="switch"><input type="checkbox" id="pushSwitch" aria-label="화면 꺼져도 알림" /><span></span></label>
@@ -452,16 +487,19 @@
         <div><span class="t">화면 켜두기</span><span class="d">노래로 깨고 싶으면 잘 때 켜고 충전기에 꽂아 두세요</span></div>
         <label class="switch"><input type="checkbox" id="wakeSwitch" aria-label="화면 켜두기" /><span></span></label>
       </div>
+    </section>
+
+    <section class="card" aria-labelledby="hLook">
+      <div class="card-head"><h2 id="hLook">화면</h2></div>
       <div class="set-row">
         <div><span class="t">화면 테마</span></div>
         <div class="seg" id="segTheme" role="group" aria-label="화면 테마">
           <button type="button" data-v="dark">다크</button><button type="button" data-v="light">라이트</button><button type="button" data-v="auto">자동</button>
         </div>
       </div>
-      <button type="button" class="btn btn-block" id="testBtn" style="margin-top:6px">울림 화면 미리보기</button>
     </section>
 
-    <section class="card" id="devicesCard" aria-labelledby="hDevices" hidden>
+<section class="card" id="devicesCard" aria-labelledby="hDevices" hidden>
       <div class="card-head"><h2 id="hDevices">내 기기</h2><span class="count" id="deviceCount"></span></div>
       <p class="hint">같은 계정으로 로그인한 기기들이에요.</p>
       <div class="device-list" id="deviceList"></div>
@@ -469,7 +507,16 @@
 
     <p class="foot" id="foot"></p>
   </main>
+  </div>
 </div>
+
+<nav class="tabbar" id="tabbar" role="tablist" aria-label="메뉴">
+  <div class="tabs">
+    <button type="button" role="tab" id="tb-alarm" data-tab="alarm" aria-selected="true" aria-controls="tab-alarm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>알람</button>
+    <button type="button" role="tab" id="tb-songs" data-tab="songs" aria-selected="false" aria-controls="tab-songs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>노래</button>
+    <button type="button" role="tab" id="tb-settings" data-tab="settings" aria-selected="false" aria-controls="tab-settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>설정</button>
+  </div>
+</nav>
 
 <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
   <div class="sheet">
@@ -484,7 +531,7 @@
 <script>
 (() => {
   'use strict';
-  const VERSION = '1.2.0';
+  const VERSION = '1.3.0';
   const $ = id => document.getElementById(id);
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
   const ORDER = [1, 2, 3, 4, 5, 6, 0];
@@ -1049,6 +1096,7 @@
   function ring(alarm, opts = {}) {
     if (ringing) return;
     if (previewId) { clearTimeout(previewTimer); previewId = null; }
+    showTab('alarm');
     ringing = { alarmId: alarm ? alarm.id : null, test: !!opts.test, startedAt: Date.now(), count: opts.count || 0, tried: [] };
     document.body.classList.add('ringing'); document.body.classList.remove('calm');
     setBellMood('ringing'); $('bell').classList.remove('off');
@@ -1207,14 +1255,28 @@
       list.appendChild(el);
     });
   }
+  /* ---------- tabs ---------- */
+  const TABS = ['alarm', 'songs', 'settings'];
+  let curTab = 'alarm';
+  function showTab(name) {
+    if (!TABS.includes(name)) name = 'alarm';
+    TABS.forEach(t => { $('tab-' + t).hidden = t !== name; $('tb-' + t).setAttribute('aria-selected', String(t === name)); });
+    if (curTab !== name) scrollTo(0, 0);
+    curTab = name;
+    try { sessionStorage.setItem('ra-tab', name); } catch (e) {}
+  }
+  document.querySelectorAll('#tabbar [data-tab]').forEach(b => { b.onclick = () => showTab(b.dataset.tab); });
+  $('nudgeBtn').onclick = () => { showTab('settings'); setTimeout(() => $('loginId').focus(), 50); };
+  try { showTab(sessionStorage.getItem('ra-tab') || 'alarm'); } catch (e) {}
+
   /* ---------- account: log in, sign up, log out ---------- */
   function renderAccount() {
-    const on = !!auth, card = $('accountCard'), main = card.parentNode;
+    const on = !!auth;
     $('loginBox').hidden = on; $('accountBox').hidden = !on; $('devicesCard').hidden = !on;
     $('hAccount').textContent = on ? '내 계정' : '로그인';
     $('lostMsg').hidden = on || !state.lost;
     if (on) $('accountName').textContent = auth.user || state.account || '내 계정';
-    main.insertBefore(card, on ? $('devicesCard') : $('alarmsCard'));
+    $('loginNudge').hidden = on;
   }
   const AUTH_ERR = {
     invalid_credentials: '아이디나 비밀번호가 틀렸어요', user_already_exists: '이미 있는 아이디예요. 로그인을 눌러 주세요',
