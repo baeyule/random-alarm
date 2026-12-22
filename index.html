@@ -186,6 +186,12 @@
   .card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 12px; }
   .card-head h2 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -.01em; }
   .card-head .count { font-size: 13.5px; font-weight: 600; color: var(--muted); }
+  .file-input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; clip: rect(0 0 0 0); pointer-events: none; }
+  label.btn { cursor: pointer; user-select: none; }
+  .card { position: relative; }
+  .drop-hint { display: none; margin: 10px 0 0; text-align: center; font-size: 13px; color: var(--faint); }
+  .drop-hint.show { display: block; }
+  .card.drop { border-color: var(--gold); border-style: dashed; background: color-mix(in srgb, var(--gold) 10%, var(--card)); }
   .hint { margin: -4px 0 12px; font-size: 13.5px; color: var(--muted); }
   .empty { text-align: center; color: var(--muted); font-size: 14.5px; padding: 14px 8px; line-height: 1.6; }
 
@@ -393,10 +399,11 @@
       <p class="hint">알람이 울릴 때 이 중 한 곡이 랜덤으로 나와요.</p>
       <ul class="song-list" id="songList"></ul>
       <div class="row-btns">
-        <button type="button" class="btn" id="addBtn">+ 노래 추가</button>
+        <label class="btn" id="addBtn" for="fileInput" role="button" tabindex="0">+ 노래 추가</label>
         <button type="button" class="btn" id="shuffleBtn"></button>
       </div>
-      <input type="file" id="fileInput" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.flac" multiple hidden />
+      <input type="file" id="fileInput" class="file-input" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.flac,.opus,.webm" multiple tabindex="-1" aria-hidden="true" />
+      <p class="drop-hint" id="dropHint">음악 파일을 이 칸으로 끌어다 놓아도 돼요</p>
     </section>
 
     <section class="card" aria-labelledby="hSettings">
@@ -905,9 +912,20 @@
     renderStatus(); renderDevices();
   }
 
-  $('addBtn').onclick = () => $('fileInput').click();
-  $('fileInput').onchange = e => {
-    const files = [...e.target.files]; e.target.value = '';
+  $('addBtn').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('fileInput').click(); } };
+  $('fileInput').onchange = e => { const files = [...e.target.files]; e.target.value = ''; addFiles(files); };
+  // drag & drop music files onto the song card (computer)
+  const songCard = $('songList').closest('.card');
+  if (DEVICE_TYPE === 'pc') $('dropHint').classList.add('show');
+  let dragDepth = 0;
+  songCard.addEventListener('dragenter', e => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) { e.preventDefault(); dragDepth++; songCard.classList.add('drop'); } });
+  songCard.addEventListener('dragover', e => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
+  songCard.addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; songCard.classList.remove('drop'); } });
+  songCard.addEventListener('drop', e => { e.preventDefault(); dragDepth = 0; songCard.classList.remove('drop'); addFiles([...(e.dataTransfer ? e.dataTransfer.files : [])]); });
+  addEventListener('dragover', e => e.preventDefault()); // dropping a file elsewhere should not open it in the window
+  addEventListener('drop', e => e.preventDefault());
+  function addFiles(files) {
+    if (!files.length) return;
     let added = 0; const skipped = [];
     files.forEach(f => {
       if (!(f.type.startsWith('audio/') || AUDIO_EXT.test(f.name))) return skipped.push(f.name + ' (음악 파일 아님)');
