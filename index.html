@@ -479,11 +479,15 @@
 
     <section class="card" aria-labelledby="hSleep">
       <div class="card-head"><h2 id="hSleep">잘 때</h2></div>
-      <div class="set-row">
+      <div class="set-row" id="nativeRow" hidden>
+        <div><span class="t">기본 알람처럼 울려요</span><span class="d" id="nativeDesc">앱을 닫아도, 화면이 꺼져 있어도 내 노래로 울려요</span></div>
+        <button type="button" class="btn btn-sm" id="nativeBtn">권한 확인</button>
+      </div>
+      <div class="set-row" id="pushRow">
         <div><span class="t">화면 꺼져도 알림</span><span class="d" id="pushDesc">앱을 닫거나 화면이 꺼져 있어도 알람 시간에 알림이 와요</span></div>
         <label class="switch"><input type="checkbox" id="pushSwitch" aria-label="화면 꺼져도 알림" /><span></span></label>
       </div>
-      <div class="set-row">
+      <div class="set-row" id="wakeRow">
         <div><span class="t">화면 켜두기</span><span class="d">노래로 깨고 싶으면 잘 때 켜고 충전기에 꽂아 두세요</span></div>
         <label class="switch"><input type="checkbox" id="wakeSwitch" aria-label="화면 켜두기" /><span></span></label>
       </div>
@@ -531,7 +535,7 @@
 <script>
 (() => {
   'use strict';
-  const VERSION = '1.3.0';
+  const VERSION = '1.4.0';
   const $ = id => document.getElementById(id);
   const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
   const ORDER = [1, 2, 3, 4, 5, 6, 0];
@@ -969,6 +973,7 @@
   /* ---------- render: songs ---------- */
   let previewId = null, previewTimer = null;
   function renderSongs() {
+    pushRefresh();
     const list = $('songList'); list.replaceChildren();
     $('songCount').textContent = songs.length ? songs.length + '곡' : '';
     if (!songs.length) list.innerHTML = '<li class="empty">아직 노래가 없어요.<br>노래를 넣으면 알람이 울릴 때 그중 하나가 나와요.</li>';
@@ -1177,7 +1182,11 @@
     else player.play().catch(() => $('tapSound').classList.add('show'));
   };
   $('snoozeCancel').onclick = () => { state.snooze = null; save(); renderAll(); toast('다시 울림을 취소했어요'); };
-  $('testBtn').onclick = () => ring(null, { test: true });
+  $('testBtn').onclick = () => {
+    if (NATIVE === 'android') { try { window.RandomAlarmNative.test(); return; } catch (e) {} }
+    if (NATIVE === 'ios') { try { window.webkit.messageHandlers.native.postMessage({ type: 'test' }); toast('5초 뒤에 진짜 알람이 울려요'); return; } catch (e) {} }
+    ring(null, { test: true });
+  };
 
   // fallback tone when there is no song
   let beepCtx = null, beepTimer = null;
@@ -1337,7 +1346,10 @@
 
   /* ---------- alarm notifications when the app is closed (Web Push) ---------- */
   const VAPID = 'BD4m24n4bQl21Fn5umY0dEswPHGlzehjOACdUn3O03Db41nkZ8UMW__K0aoewhAIJCS8iwFaMvZkquX-wcADWhw';
-  const pushSupported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && location.protocol === 'https:';
+  const NATIVE = window.RandomAlarmNative ? 'android'
+    : (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.native) ? 'ios' : null;
+  if (NATIVE) document.documentElement.classList.add('native-' + NATIVE);
+  const pushSupported = !NATIVE && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && location.protocol === 'https:';
   var pushTimer = null, pushSig = '', pushOn = false; // var: save() may run before this point
   const b64uBytes = s => { const b = atob((s + '==='.slice((s.length + 3) % 4)).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); };
   function upcomingFires() {
@@ -1358,8 +1370,26 @@
   }
   function pushRefresh(force) {
     if (!pushOn) return;
-    clearTimeout(pushTimer); pushTimer = setTimeout(() => pushSend(force), 700);
+    clearTimeout(pushTimer); pushTimer = setTimeout(() => { nativeSync(); pushSend(force); }, 700);
   }
+  /* ---------- native app (Android / iPad): the phone's own alarm system rings, even when the app is closed ---------- */
+  var nativeSig = '';
+  function nativeSync() {
+    if (!NATIVE) return;
+    const payload = JSON.stringify({
+      v: 1, master: state.master, snoozeMin: state.snoozeMin, fadeIn: state.fadeIn,
+      alarms: state.alarms.map(a => ({ id: a.id, time: a.time, days: a.days, on: a.on, label: a.label, since: a.since })),
+      songs: songs.filter(s => s.synced && s.path).map(s => ({ id: s.id, name: s.name, url: publicUrl(s.path) }))
+    });
+    if (payload === nativeSig) return;
+    nativeSig = payload;
+    try { NATIVE === 'android' ? window.RandomAlarmNative.sync(payload) : window.webkit.messageHandlers.native.postMessage({ type: 'sync', data: payload }); } catch (e) {}
+  }
+  function nativeInfo() {
+    if (NATIVE === 'android') { try { return JSON.parse(window.RandomAlarmNative.info()); } catch (e) { return {}; } }
+    return window.__nativeInfo || {};
+  }
+  window.raNativeInfo = info => { window.__nativeInfo = info || {}; renderPush(); }; // the iPad app reports its alarm permission here
   async function pushSend(force) {
     if (!state.push || !pushSupported || Notification.permission !== 'granted') return false;
     try {
@@ -1379,6 +1409,15 @@
   }
   const pushAck = k => { if (state.push) rpc('push_ack', { p_device: state.deviceId, p_key: k }).catch(() => {}); };
   function renderPush() {
+    if (NATIVE) {
+      $('nativeRow').hidden = false; $('pushRow').hidden = true; $('wakeRow').hidden = true;
+      const inf = nativeInfo();
+      const bad = NATIVE === 'android' ? (inf.notifications === false || inf.fullScreen === false) : inf.authorized === false;
+      $('nativeDesc').textContent = bad
+        ? (NATIVE === 'android' ? '알림이나 전체 화면 알림이 꺼져 있어요. "권한 확인"을 눌러 켜 주세요' : '알람 권한이 꺼져 있어요. "권한 확인"을 눌러 켜 주세요')
+        : '앱을 닫아도, 화면이 꺼져 있어도 내 노래로 울려요' + (inf.songsReady != null ? ' · 폰에 저장된 노래 ' + inf.songsReady + '곡' : '');
+      return;
+    }
     const granted = pushSupported && Notification.permission === 'granted';
     $('pushSwitch').checked = state.push && granted;
     $('pushDesc').textContent = !pushSupported
@@ -1386,6 +1425,9 @@
       : state.push && Notification.permission === 'denied' ? '알림이 막혀 있어요. 기기 설정에서 이 앱의 알림을 허용해 주세요'
       : '앱을 닫거나 화면이 꺼져 있어도 알람 시간에 알림이 와요. 알림을 누르면 노래가 나와요';
   }
+  $('nativeBtn').onclick = () => {
+    try { NATIVE === 'android' ? window.RandomAlarmNative.openSettings() : window.webkit.messageHandlers.native.postMessage({ type: 'settings' }); } catch (e) {}
+  };
   $('pushSwitch').onchange = async e => {
     if (!e.target.checked) {
       state.push = false; save(); renderPush(); await pushOff();
@@ -1481,6 +1523,19 @@
     if (!ready) return; // wait until the song list is loaded
     if (ringing) {
       if (now - ringing.startedAt > RING_LIMIT_MS) { const test = ringing.test; stopRing(); if (!test) toast('10분 동안 울려서 알람을 껐어요'); }
+      return;
+    }
+    if (NATIVE) {
+      // the native alarm already rang; one-time alarms switch off after their time
+      let changed = false;
+      for (const a of state.alarms) {
+        if (!a.on || a.days.length) continue;
+        const t = nextFire(a, new Date(a.since));
+        if (t && t.getTime() <= now) { a.on = false; changed = true; }
+      }
+      if (state.snooze && now >= state.snooze.at) { state.snooze = null; changed = true; }
+      if (changed) { save(); renderAll(); }
+      if (d.getSeconds() === 0) renderStatus();
       return;
     }
     if (state.snooze && now >= state.snooze.at) {
